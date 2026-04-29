@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>订货汇总工具</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 16px;
+        }
+        .container { max-width: 640px; margin: 0 auto; }
+        h1 { text-align: center; color: white; margin-bottom: 20px; font-size: 22px; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .card {
+            background: white; border-radius: 16px; padding: 20px;
+            margin-bottom: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+        }
+        label { display: block; font-weight: 600; color: #333; margin-bottom: 8px; font-size: 15px; }
+        textarea {
+            width: 100%; height: 280px; border: 2px solid #e8e8e8; border-radius: 12px;
+            padding: 14px; font-size: 15px; line-height: 1.6; resize: vertical;
+            font-family: inherit; transition: border-color 0.2s; -webkit-appearance: none;
+        }
+        textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 3px rgba(102,126,234,0.15); }
+        .hint { font-size: 12px; color: #999; margin: 8px 0 14px; line-height: 1.5; }
+        .btn-row { display: flex; gap: 10px; }
+        .btn {
+            flex: 1; padding: 14px; border: none; border-radius: 12px;
+            font-size: 16px; font-weight: 600; cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s; -webkit-tap-highlight-color: transparent;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; box-shadow: 0 4px 12px rgba(102,126,234,0.4);
+        }
+        .btn-clear { background: #f0f0f0; color: #666; flex: 0.4; }
+        .section-title {
+            display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;
+        }
+        .section-title label { margin-bottom: 0; }
+        .badge {
+            background: #667eea; color: white; padding: 2px 10px;
+            border-radius: 20px; font-size: 12px; font-weight: 600;
+        }
+        .badge-green { background: #4CAF50; }
+        .badge-orange { background: #ff9800; }
+        #output {
+            white-space: pre-wrap; font-size: 14px; line-height: 1.9;
+            min-height: 80px; padding: 14px; background: #fafafa;
+            border-radius: 12px; border: 2px solid #e8e8e8;
+            font-family: inherit; color: #333;
+        }
+        .stats { display: flex; gap: 10px; margin: 14px 0; }
+        .stat {
+            flex: 1; text-align: center; padding: 12px 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px; color: white;
+        }
+        .stat-num { font-size: 26px; font-weight: bold; line-height: 1.2; }
+        .stat-label { font-size: 11px; opacity: 0.9; margin-top: 2px; }
+        .btn-copy {
+            background: #4CAF50; color: white; box-shadow: 0 4px 12px rgba(76,175,80,0.3);
+        }
+        .toast {
+            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(20px);
+            background: rgba(0,0,0,0.8); color: white; padding: 12px 28px;
+            border-radius: 10px; font-size: 14px; z-index: 1000;
+            opacity: 0; transition: all 0.3s ease; pointer-events: none;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        .footer { text-align: center; color: rgba(255,255,255,0.6); font-size: 11px; margin-top: 12px; }
+        .merge-info {
+            margin-top: 12px; padding: 12px; background: #fff3e0; border-radius: 10px;
+            border: 1px solid #ffe0b2; font-size: 12px; color: #e65100; line-height: 1.6;
+        }
+        .merge-info summary { cursor: pointer; font-weight: 600; }
+        .merge-list { margin-top: 8px; padding-left: 16px; }
+        .merge-list li { margin-bottom: 4px; }
+
+        /* 原始记录样式 */
+        .raw-section { margin-top: 12px; }
+        .raw-section summary {
+            cursor: pointer; font-weight: 600; color: #555; font-size: 14px;
+            padding: 8px 0; user-select: none;
+        }
+        .buyer-group {
+            margin: 10px 0; padding: 12px; background: #f5f7ff; border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        .buyer-name {
+            font-weight: 700; color: #667eea; font-size: 14px;
+            margin-bottom: 6px; display: flex; align-items: center; gap: 6px;
+        }
+        .buyer-name .count {
+            font-size: 11px; font-weight: 400; color: #999;
+        }
+        .buyer-items { font-size: 13px; line-height: 1.8; color: #444; }
+        .buyer-items .item-line { display: flex; justify-content: space-between; padding: 1px 0; }
+        .buyer-items .item-name { flex: 1; }
+        .buyer-items .item-qty { color: #667eea; font-weight: 600; white-space: nowrap; }
+        .buyer-items .merged-tag {
+            display: inline-block; font-size: 10px; background: #e8f5e9; color: #2e7d32;
+            padding: 1px 6px; border-radius: 8px; margin-left: 4px; font-weight: 400;
+        }
+
+        /* 两栏对照 */
+        .compare-row { display: flex; gap: 12px; margin-top: 12px; }
+        .compare-col { flex: 1; }
+        .compare-col-title {
+            font-size: 12px; font-weight: 600; color: #999;
+            text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;
+            text-align: center;
+        }
+        .compare-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 4px 8px; font-size: 13px; border-bottom: 1px solid #f0f0f0;
+        }
+        .compare-item:last-child { border-bottom: none; }
+        .compare-item .name { flex: 1; color: #333; }
+        .compare-item .qty { color: #667eea; font-weight: 600; white-space: nowrap; }
+        .compare-arrow {
+            display: flex; align-items: center; justify-content: center;
+            color: #ccc; font-size: 20px; flex: 0 0 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📦 订货汇总工具</h1>
+
+        <div class="card">
+            <label>粘贴微信群消息</label>
+            <textarea id="input" placeholder="在这里粘贴微信群里的订货消息...&#10;&#10;支持直接粘贴多家采购商的消息，&#10;自动识别商品、数量，自动合并相同商品"></textarea>
+            <p class="hint">💡 从微信全选复制 → 粘贴到这里 → 点汇总</p>
+            <div class="btn-row">
+                <button class="btn btn-primary" onclick="summarize()">📊 汇总统计</button>
+                <button class="btn btn-clear" onclick="clearInput()">清空</button>
+            </div>
+        </div>
+
+        <!-- 原始记录：按采购商分组 -->
+        <div class="card" id="rawSection" style="display:none">
+            <div class="section-title">
+                <label>📋 原始记录（按采购商）</label>
+                <span class="badge badge-orange" id="buyerBadge">0 家</span>
+            </div>
+            <div id="rawOutput"></div>
+        </div>
+
+        <!-- 汇总结果 -->
+        <div class="card" id="resultSection" style="display:none">
+            <div class="section-title">
+                <label>📊 汇总结果</label>
+                <span class="badge badge-green" id="itemBadge">0 种商品</span>
+            </div>
+            <div id="output"></div>
+            <div id="mergeInfo" class="merge-info" style="display:none">
+                <details>
+                    <summary>🔗 自动合并说明（点击展开）</summary>
+                    <ul class="merge-list" id="mergeList"></ul>
+                </details>
+            </div>
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-num" id="itemCount">0</div>
+                    <div class="stat-label">物品种类</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-num" id="totalQty">0</div>
+                    <div class="stat-label">总件数</div>
+                </div>
+            </div>
+            <button class="btn btn-copy" onclick="copyResult()">📋 复制汇总结果</button>
+            <button class="btn btn-copy" style="background:#1976D2;margin-top:8px" onclick="copyForExcel()">📊 复制到Excel</button>
+        </div>
+
+        <div class="footer">纯本地运行，数据不会上传</div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    // ========== 核心：智能合并规则 ==========
+
+    const CHAR_NORMALIZE = [
+        ['椹', '葚'],
+        ['十', '+'],
+        ['➕', '+'],
+    ];
+
+    const DESCRIPTIVE_WORDS = [
+        '口感好的', '好吃的', '口感价格差不多的', '口感好',
+        '好的', '好的果', '品质好的',
+    ];
+
+    const SIZE_DESCRIPTORS = [
+        '大果', '小果', '中果', '特大果',
+        '大桶', '小桶', '高桶',
+        '桶装', '袋装', '盒装',
+    ];
+
+    const MODEL_SUFFIXES = ['九号', '八号', '七号', '六号', '五号'];
+
+    const ALIASES = {
+        '水果黄瓜': '小黄瓜',
+        '菠萝蜜红肉': '红肉菠萝蜜',
+        '菠萝蜜黄肉': '黄肉菠萝蜜',
+        '黄冠梨': '皇冠梨',
+        '金太阳杏大果': '金太阳杏',
+        '金太阳杏小果': '金太阳杏',
+        '麒麟西瓜口感好的': '麒麟西瓜',
+        '哈密瓜好吃的': '哈密瓜',
+        '哈密瓜好的': '哈密瓜',
+        '李子好吃的': '李子',
+        '口感好的李子': '李子',
+        '博洋九号': '博洋',
+    };
+
+    // ========== 解析引擎 ==========
+
+    function normalizeSizeSpec(str) {
+        let sizeSpec = '';
+        let m = str.match(/^(\d+\+)/);
+        if (m) { sizeSpec = m[1]; str = str.substring(m[0].length); }
+        else {
+            m = str.match(/(\d+\+)$/);
+            if (m) { sizeSpec = m[1]; str = str.substring(0, str.length - m[0].length); }
+        }
+        return { name: str.trim(), sizeSpec };
+    }
+
+    function extractCoreName(item) {
+        let core = item;
+        for (const [from, to] of CHAR_NORMALIZE) core = core.split(from).join(to);
+        const { name: nameWithoutSize, sizeSpec } = normalizeSizeSpec(core);
+        core = nameWithoutSize;
+        for (const [alias, standard] of Object.entries(ALIASES)) {
+            if (core.includes(alias)) core = core.replace(alias, standard);
+        }
+        const allRemovables = [...DESCRIPTIVE_WORDS, ...SIZE_DESCRIPTORS, ...MODEL_SUFFIXES]
+            .sort((a, b) => b.length - a.length);
+        for (const word of allRemovables) core = core.split(word).join('');
+        core = core.replace(/\s+/g, '');
+        if (sizeSpec) core = core + sizeSpec;
+        return core;
+    }
+
+    function getDisplayName(item) {
+        let displayName = item;
+        for (const [from, to] of CHAR_NORMALIZE) displayName = displayName.split(from).join(to);
+        const { name: namePart, sizeSpec } = normalizeSizeSpec(displayName);
+        displayName = namePart;
+        for (const [alias, standard] of Object.entries(ALIASES)) {
+            if (displayName.includes(alias)) displayName = displayName.replace(alias, standard);
+        }
+        displayName = displayName.replace(/\s+/g, '').trim();
+        if (sizeSpec) displayName = displayName + sizeSpec;
+        return displayName;
+    }
+
+    function shouldSkip(line) {
+        if (/采货$|采货单$|需采货$/.test(line)) return true;
+        if (/^[＋\+]\s*采货$/.test(line)) return true;
+        if (/@/.test(line)) return true;
+        if (/\[.{1,10}\]/.test(line)) return true;
+        if (/库房|明天拉来|有没有货|告诉我|帮我采|谢谢/.test(line)) return true;
+        if (line.length > 50) return true;
+        return false;
+    }
+
+    function isBuyerHeader(line) {
+        return /^.+采货|^.+采货单|^[＋\+]\s*采货/.test(line);
+    }
+
+    function parseItemLine(line) {
+        line = line.replace(/（[^）]*）$/g, '').replace(/\([^)]*\)$/g, '').trim();
+        const units = ['件', '个', '板', '颗', '盒', '斤', '桶', '箱', '包', '条', '袋'];
+        const u = units.join('|');
+        let m = line.match(new RegExp('^(.+?)\\s+(\\d+)\\s*(' + u + ')$'));
+        if (m) return { item: m[1].trim(), qty: parseInt(m[2]), unit: m[3] };
+        m = line.match(new RegExp('^(.+?)(\\d+)\\s*(' + u + ')$'));
+        if (m && m[1].length >= 2) return { item: m[1].trim(), qty: parseInt(m[2]), unit: m[3] };
+        m = line.match(/^(.+?)\s+(\d+)$/);
+        if (m) return { item: m[1].trim(), qty: parseInt(m[2]), unit: '' };
+        m = line.match(/^(.+?)(\d+)$/);
+        if (m && m[1].length >= 2) return { item: m[1].trim(), qty: parseInt(m[2]), unit: '' };
+        if (line.length >= 2 && line.length <= 25 && !/[，。！？、：；\d]/.test(line)) return { item: line, qty: 1, unit: '' };
+        return null;
+    }
+
+    // 主解析：返回 { coreMap, buyerGroups }
+    function parseOrders(text) {
+        const coreMap = {};
+        const buyerGroups = [];  // [{ name, items: [{originalItem, displayName, qty, unit, coreKey}] }]
+        let currentBuyer = '未知';
+        const lines = text.split('\n');
+
+        for (let line of lines) {
+            line = line.trim();
+            if (!line) continue;
+
+            // 识别采购商标题
+            if (isBuyerHeader(line)) {
+                currentBuyer = line.replace(/采货单$|采货$|需采货$/, '').trim();
+                if (!currentBuyer) currentBuyer = '其他';
+                continue;
+            }
+
+            if (shouldSkip(line)) continue;
+
+            let cleaned = line.replace(/^再[➕\+]/, '').trim();
+            const result = parseItemLine(cleaned);
+            if (!result) continue;
+
+            const { item, qty, unit } = result;
+            const coreKey = extractCoreName(item);
+            const displayName = getDisplayName(item);
+
+            // 记录到采购商分组
+            let group = buyerGroups.find(g => g.name === currentBuyer);
+            if (!group) {
+                group = { name: currentBuyer, items: [] };
+                buyerGroups.push(group);
+            }
+            group.items.push({ originalItem: item, displayName, qty, unit, coreKey });
+
+            // 汇总到 coreMap
+            if (coreMap[coreKey]) {
+                coreMap[coreKey].qty += qty;
+                if (displayName.length > coreMap[coreKey].item.length) {
+                    coreMap[coreKey].item = displayName;
+                }
+                coreMap[coreKey].originals.push(item);
+            } else {
+                coreMap[coreKey] = { item: displayName, qty, unit, originals: [item] };
+            }
+        }
+
+        return { coreMap, buyerGroups };
+    }
+
+    // ========== UI ==========
+
+    // 存储排序后的数据供Excel复制使用
+    let lastSorted = [];
+
+    function summarize() {
+        const text = document.getElementById('input').value.trim();
+        if (!text) { showToast('请先粘贴订货消息！'); return; }
+
+        const { coreMap, buyerGroups } = parseOrders(text);
+        displayRawView(buyerGroups, coreMap);
+        displayResult(coreMap);
+    }
+
+    function clearInput() {
+        document.getElementById('input').value = '';
+        document.getElementById('resultSection').style.display = 'none';
+        document.getElementById('rawSection').style.display = 'none';
+    }
+
+    // 原始记录视图：按采购商分组展示
+    function displayRawView(buyerGroups, coreMap) {
+        const container = document.getElementById('rawOutput');
+        container.innerHTML = '';
+
+        document.getElementById('buyerBadge').textContent = buyerGroups.length + ' 家';
+
+        for (const group of buyerGroups) {
+            const groupDiv = document.createElement('div');
+            groupDiv.className = 'buyer-group';
+
+            const totalItems = group.items.length;
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'buyer-name';
+            nameDiv.innerHTML = '🏪 ' + escapeHtml(group.name) + ' <span class="count">' + totalItems + ' 项</span>';
+            groupDiv.appendChild(nameDiv);
+
+            const itemsDiv = document.createElement('div');
+            itemsDiv.className = 'buyer-items';
+
+            for (const item of group.items) {
+                const lineDiv = document.createElement('div');
+                lineDiv.className = 'item-line';
+
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'item-name';
+                nameSpan.textContent = item.displayName;
+
+                // 如果被合并过，显示合并标签
+                const coreEntry = coreMap[item.coreKey];
+                if (coreEntry && coreEntry.originals.length > 1) {
+                    const tag = document.createElement('span');
+                    tag.className = 'merged-tag';
+                    tag.textContent = '已合并';
+                    nameSpan.appendChild(tag);
+                }
+
+                const qtySpan = document.createElement('span');
+                qtySpan.className = 'item-qty';
+                qtySpan.textContent = item.qty + (item.unit || '');
+
+                lineDiv.appendChild(nameSpan);
+                lineDiv.appendChild(qtySpan);
+                itemsDiv.appendChild(lineDiv);
+            }
+
+            groupDiv.appendChild(itemsDiv);
+            container.appendChild(groupDiv);
+        }
+
+        document.getElementById('rawSection').style.display = 'block';
+    }
+
+    // 汇总结果视图
+    function displayResult(coreMap) {
+        const sorted = Object.values(coreMap).sort((a, b) =>
+            a.item.localeCompare(b.item, 'zh-CN')
+        );
+        lastSorted = sorted;
+
+        let totalQty = 0;
+        const lines = sorted.map(o => {
+            totalQty += o.qty;
+            return o.item + ' ' + o.qty + (o.unit || '');
+        });
+
+        document.getElementById('output').textContent = lines.join('\n');
+        document.getElementById('itemCount').textContent = sorted.length;
+        document.getElementById('totalQty').textContent = totalQty;
+        document.getElementById('itemBadge').textContent = sorted.length + ' 种商品';
+
+        // 合并说明
+        const merged = sorted.filter(o => o.originals.length > 1);
+        const mergeInfo = document.getElementById('mergeInfo');
+        const mergeList = document.getElementById('mergeList');
+
+        if (merged.length > 0) {
+            mergeList.innerHTML = merged.map(o => {
+                const unique = [...new Set(o.originals)];
+                return '<li><b>' + escapeHtml(o.item) + '</b>：'
+                    + unique.map(u => escapeHtml(u)).join(' / ')
+                    + ' → 合并为 ' + o.qty + (o.unit || '') + '</li>';
+            }).join('');
+            mergeInfo.style.display = 'block';
+        } else {
+            mergeInfo.style.display = 'none';
+        }
+
+        const sec = document.getElementById('resultSection');
+        sec.style.display = 'block';
+        setTimeout(() => sec.scrollIntoView({ behavior: 'smooth' }), 100);
+    }
+
+    function copyResult() {
+        const text = document.getElementById('output').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => showToast('✅ 已复制到剪贴板'));
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px';
+            document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+            document.body.removeChild(ta); showToast('✅ 已复制到剪贴板');
+        }
+    }
+
+    function copyForExcel() {
+        if (!lastSorted.length) { showToast('请先点击汇总统计'); return; }
+        // TSV格式：商品名\t数量\t单位，粘贴到Excel自动分列
+        const header = '商品名\t数量\t单位';
+        const rows = lastSorted.map(o => o.item + '\t' + o.qty + '\t' + (o.unit || ''));
+        const tsv = header + '\n' + rows.join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(tsv).then(() => showToast('✅ 已复制，打开Excel直接Ctrl+V粘贴'));
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = tsv; ta.style.cssText = 'position:fixed;left:-9999px';
+            document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+            document.body.removeChild(ta); showToast('✅ 已复制，打开Excel直接Ctrl+V粘贴');
+        }
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg; t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2000);
+    }
+    </script>
+</body>
+</html>
